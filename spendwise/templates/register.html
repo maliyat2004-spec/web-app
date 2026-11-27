@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<main class="auth-wrap">
+  <section class="auth-brand">
+    <div class="logo"><span class="logo-mark">S</span> SpendWise</div>
+    <h1>Your money, organised.</h1>
+    <p>Free personal expense tracking for students and young professionals. Your data stays private to your account.</p>
+  </section>
+
+  <section class="auth-card">
+    <h2>Create your account</h2>
+    <p class="muted">It takes less than a minute</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Full name
+        <input type="text" name="name" value="{{ form.name }}" maxlength="80" autocomplete="name" required autofocus>
+      </label>
+      <label>Email
+        <input type="email" name="email" value="{{ form.email }}" maxlength="255" autocomplete="email" required>
+      </label>
+      <div class="row-2">
+        <label>Password
+          <input type="password" name="password" minlength="8" autocomplete="new-password" required>
+        </label>
+        <label>Confirm password
+          <input type="password" name="confirm_password" minlength="8" autocomplete="new-password" required>
+        </label>
+      </div>
+      <p class="hint">At least 8 characters, with a letter and a number.</p>
+      <label>Currency
+        <select name="currency">
+          {% for c in currencies %}
+            <option value="{{ c }}" {% if c == form.currency %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  </section>
+</main>
+{% endblock %}

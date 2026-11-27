@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block body_class %}app-page{% endblock %}
+{% block body_attrs %}data-currency="{{ user.currency }}"{% endblock %}
+
+{% block header %}
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="logo"><span class="logo-mark">S</span> SpendWise</div>
+    <nav class="topnav">
+      <a href="#overview">Overview</a>
+      <a href="#transactions">Transactions</a>
+    </nav>
+    <div class="user-menu">
+      <span class="user-name">{{ user.name }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost btn-sm" type="submit">Log out</button>
+      </form>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<main class="container">
+
+  <!-- ===== Overview ===== -->
+  <section id="overview">
+    <div class="section-head">
+      <div>
+        <h1>Hello, {{ user.name.split(' ')[0] }}</h1>
+        <p class="muted">Here's how your money is moving.</p>
+      </div>
+      <div class="head-actions">
+        <label class="month-picker">Month
+          <input type="month" id="month">
+        </label>
+        <button class="btn btn-primary" id="btn-add">+ Add transaction</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <article class="stat stat-balance">
+        <span class="stat-label">Total balance</span>
+        <strong class="stat-value" id="stat-balance">—</strong>
+        <span class="stat-sub">All time</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Income</span>
+        <strong class="stat-value income" id="stat-income">—</strong>
+        <span class="stat-sub" id="stat-month-label">This month</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Expenses</span>
+        <strong class="stat-value expense" id="stat-expense">—</strong>
+        <span class="stat-sub">Net: <span id="stat-net">—</span></span>
+      </article>
+      <article class="stat">
+        <div class="stat-label-row">
+          <span class="stat-label">Monthly budget</span>
+          <button class="link-btn" id="btn-budget">Set</button>
+        </div>
+        <strong class="stat-value" id="stat-budget">Not set</strong>
+        <div class="progress"><div class="progress-bar" id="budget-bar"></div></div>
+        <span class="stat-sub" id="budget-note">Set a budget to track your spending.</span>
+      </article>
+    </div>
+
+    <div class="panels">
+      <article class="panel">
+        <h2>Spending by category</h2>
+        <div id="category-breakdown" class="breakdown"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-head">
+          <h2>Last 6 months</h2>
+          <div class="legend"><span class="dot dot-income"></span>Income <span class="dot dot-expense"></span>Expenses</div>
+        </div>
+        <div id="trend-chart" class="trend"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===== Transactions ===== -->
+  <section id="transactions" class="panel">
+    <div class="panel-head">
+      <h2>Transactions <span class="count" id="tx-count"></span></h2>
+      <a class="btn btn-ghost btn-sm" id="btn-export" href="/api/transactions/export.csv">Export CSV</a>
+    </div>
+
+    <div class="filters">
+      <input type="search" id="f-search" placeholder="Search description or category…" maxlength="100">
+      <select id="f-type">
+        <option value="">All types</option>
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+      <select id="f-category"><option value="">All categories</option></select>
+      <select id="f-scope">
+        <option value="month">Selected month</option>
+        <option value="all">All time</option>
+        <option value="custom">Custom range</option>
+      </select>
+      <input type="date" id="f-start" class="custom-range" hidden aria-label="From date">
+      <input type="date" id="f-end" class="custom-range" hidden aria-label="To date">
+      <select id="f-sort">
+        <option value="desc">Newest first</option>
+        <option value="asc">Oldest first</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" id="btn-clear-filters">Clear</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="tx-table">
+        <thead>
+          <tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th class="num">Amount</th><th class="actions-col"></th></tr>
+        </thead>
+        <tbody id="tx-body"></tbody>
+      </table>
+      <div class="empty" id="tx-empty" hidden>
+        <p>No transactions found.</p>
+        <button class="btn btn-primary btn-sm" data-action="add">Add your first one</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ===== Add / edit transaction ===== -->
+<dialog id="tx-modal" class="modal">
+  <form id="tx-form" novalidate>
+    <div class="modal-head">
+      <h3 id="tx-modal-title">Add transaction</h3>
+      <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+    </div>
+
+    <div class="type-toggle" role="radiogroup">
+      <label><input type="radio" name="type" value="expense" checked><span>Expense</span></label>
+      <label><input type="radio" name="type" value="income"><span>Income</span></label>
+    </div>
+
+    <div class="row-2">
+      <label>Amount
+        <input type="number" id="tx-amount" min="0.01" step="0.01" inputmode="decimal" required>
+      </label>
+      <label>Date
+        <input type="date" id="tx-date" required>
+      </label>
+    </div>
+
+    <label>Category
+      <select id="tx-category" required></select>
+    </label>
+    <details class="new-cat">
+      <summary>+ New category</summary>
+      <div class="inline">
+        <input type="text" id="new-cat-name" maxlength="50" placeholder="e.g. Groceries">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-add-cat">Add</button>
+      </div>
+    </details>
+
+    <label>Description <span class="muted">(optional)</span>
+      <input type="text" id="tx-description" maxlength="255" placeholder="e.g. Lunch with friends">
+    </label>
+
+    <p class="form-error" id="tx-error" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+      <button type="submit" class="btn btn-primary" id="tx-submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Delete confirm ===== -->
+<dialog id="delete-modal" class="modal modal-sm">
+  <div class="modal-head"><h3>Delete transaction?</h3></div>
+  <p id="delete-text" class="muted"></p>
+  <div class="modal-actions">
+    <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+    <button type="button" class="btn btn-danger" id="btn-confirm-delete">Delete</button>
+  </div>
+</dialog>
+
+<!-- ===== Budget ===== -->
+<dialog id="budget-modal" class="modal modal-sm">
+  <form id="budget-form" novalidate>
+    <div class="modal-head">
+      <h3>Monthly budget</h3>
+      <button type="button" class="icon-btn" data-close aria-label="Close">×</button>
+    </div>
+    <p class="muted">Spending limit for <strong id="budget-month-label"></strong>. Enter 0 to remove it.</p>
+    <label>Budget amount
+      <input type="number" id="budget-amount" min="0" step="0.01" inputmode="decimal" required>
+    </label>
+    <p class="form-error" id="budget-error" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+      <button type="submit" class="btn btn-primary">Save budget</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}
