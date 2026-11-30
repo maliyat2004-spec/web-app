@@ -284,16 +284,13 @@ def summary():
         .all()
     )
 
-        # Chart always ends at the user's latest transaction month,
-    # so it doesn't move when the month picker changes.
-    latest = (db.session.query(func.max(Transaction.date))
-              .filter(Transaction.user_id == uid).scalar())
-    anchor = date(latest.year, latest.month, 1) if latest else date.today().replace(day=1)
+           # Chart: show all 12 months (Jan–Dec) of the selected month's year.
+    first = date(start.year, 1, 1)
 
     trend = []
-    for offset in range(-5, 1):
-        m_start = shift_month(anchor, offset)
-        m_end = shift_month(anchor, offset + 1)
+    for offset in range(12):
+        m_start = shift_month(first, offset)
+        m_end = shift_month(first, offset + 1)
         trend.append({
             "month": f"{m_start.year:04d}-{m_start.month:02d}",
             "income": float(_sum("income", m_start, m_end)),
